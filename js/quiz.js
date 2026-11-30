@@ -75,7 +75,7 @@
     const secs = sections();
     const v = document.getElementById("view");
     v.innerHTML = `
-      <div class="card row">
+      <div class="card row test-bar">
         <div class="tabs">${secs.map(s => `<button class="tab ${s.sec === q.sec ? "active" : ""}" data-jump="${s.first}">${XAT.SECTIONS[s.sec] ? XAT.SECTIONS[s.sec].name : s.sec}</button>`).join("")}</div>
         <div class="spacer"></div>
         ${live ? `<span class="pill green">✓ ${live.c}</span><span class="pill red">✗ ${live.w}</span><b>Score: ${live.s}</b>` : ""}
