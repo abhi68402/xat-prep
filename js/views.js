@@ -21,7 +21,7 @@
     return topicStats().filter(t => t.c + t.w >= 3 && t.acc != null).sort((a, b) => a.acc - b.acc).slice(0, n || 5);
   };
   function overall() { let c = 0, w = 0; Store.s.log.forEach(l => { if (l.ok === true) c++; else if (l.ok === false) w++; }); return { c, w, n: Store.s.log.length, acc: c + w ? Math.round(c / (c + w) * 100) : null }; }
-  const mocks = () => Store.s.attempts.filter(a => ["full", "mini", "sectional"].includes(a.kind));
+  const mocks = () => Store.s.attempts.filter(a => ["full", "mini", "sectional", "pyq"].includes(a.kind));
 
   function startSession(cfg) {
     if (!cfg.phases[0].qs.length) return toast("No questions available for this selection yet.");
@@ -42,6 +42,8 @@
       return Object.assign({ index: i, date: Store.addDays(Store.s.settings.startDate, i) }, T[Math.max(0, ti)]);
     });
   }
+  V.planDays = planDays;
+  V.runSession = runSession;
   function runSession(s) {
     if (s.mock) return startSession(XAT.Mock.build(s.mock, { instant: false, gk: true }));
     if (s.sec === "ANY" || !s.topic) {
@@ -251,7 +253,8 @@
         <div class="card"><h3>Exam & plan</h3>
           <div class="row"><label>Exam date <input type="date" id="sExam" value="${s.examDate}"></label><label>Plan start <input type="date" id="sStart" value="${s.startDate}"></label></div>
           <div class="row" style="margin-top:10px"><label class="chk"><input type="checkbox" id="sInst" ${s.instantDefault ? "checked" : ""}> Instant feedback on by default in mocks</label></div>
-          <div class="row" style="margin-top:10px"><label>Theme <select id="sTheme"><option value="dark" ${s.theme !== "light" ? "selected" : ""}>Dark</option><option value="light" ${s.theme === "light" ? "selected" : ""}>Light</option></select></label></div></div>
+          <div class="row" style="margin-top:10px"><label>Theme <select id="sTheme"><option value="light" ${s.theme !== "dark" ? "selected" : ""}>Light (paper)</option><option value="dark" ${s.theme === "dark" ? "selected" : ""}>Dark</option></select></label>
+          <label>Daily question goal <input type="number" id="sGoal" value="${s.dailyGoal || 40}" min="5" step="5" style="width:90px"></label></div></div>
         <div class="card"><h3>XAT rules</h3>
           <div class="row">VALR ${num("rV", R.counts.VALR)} DM ${num("rD", R.counts.DM)} QADI ${num("rQ", R.counts.QADI)} GK ${num("rG", R.counts.GK)}</div>
           <div class="row" style="margin-top:8px">Part 1 min ${num("rT", R.part1Minutes)} GK min ${num("rGT", R.gkMinutes)}</div>
@@ -273,7 +276,7 @@
       </div>`;
     const n = id => +$(id).value;
     $("sSave").onclick = () => {
-      Object.assign(s, { examDate: $("sExam").value, startDate: $("sStart").value, instantDefault: $("sInst").checked, theme: $("sTheme").value, apiKey: $("sKey").value.trim(), model: $("sModel").value });
+      Object.assign(s, { examDate: $("sExam").value, startDate: $("sStart").value, instantDefault: $("sInst").checked, theme: $("sTheme").value, dailyGoal: Math.max(5, +$("sGoal").value || 40), apiKey: $("sKey").value.trim(), model: $("sModel").value });
       Object.assign(R, { part1Minutes: n("rT"), gkMinutes: n("rGT"), correct: n("rC"), wrong: n("rW"), freeUnattempted: n("rF"), unattemptedPenalty: n("rU") });
       R.counts = { VALR: n("rV"), DM: n("rD"), QADI: n("rQ"), GK: n("rG") };
       Store.save(); XAT.App.refreshChrome(); toast("Settings saved");
