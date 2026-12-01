@@ -14,8 +14,9 @@
     qs.forEach((q, i) => {
       if (!XAT.SECTIONS[q.sec] || !q.q || !Array.isArray(q.options) || !(q.answer >= 0 && q.answer < q.options.length)) { bad++; return; }
       q.id = "imp-" + (q.year || "x") + "-" + Date.now().toString(36) + "-" + i + "-" + Math.random().toString(36).slice(2, 6);
-      q.source = "imported"; q.topic = q.topic || XAT.TOPICS[q.sec][0]; q.diff = q.diff || 2; q.html = false;
+      q.source = "imported"; q.diff = q.diff || 2; q.html = false;
       if (q.passage) q.passage = "imp-" + q.passage;
+      if (!XAT.TOPICS[q.sec].includes(q.topic)) q.topic = XAT.classifyTopic(q, q.passage && XAT.PASSAGES[q.passage] && XAT.PASSAGES[q.passage].text);
       Store.s.imported.questions.push(q); XAT.BANK.push(q); ok++;
     });
     Store.save();
@@ -126,6 +127,25 @@
     v.querySelectorAll("[data-qp]").forEach(b => b.onclick = () => V.quickPractice(b.dataset.qp));
   };
 
+  /* ---------- PDF text extraction (pdf.js, loaded only when needed) ---------- */
+  const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+  function loadPdfJs() {
+    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    return new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = PDFJS + "pdf.min.js";
+      sc.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + "pdf.worker.min.js"; res(window.pdfjsLib); }; sc.onerror = () => rej(new Error("needs internet to load the PDF reader")); document.head.appendChild(sc); });
+  }
+  async function pdfText(file) {
+    const lib = await loadPdfJs();
+    const pdf = await lib.getDocument({ data: await file.arrayBuffer() }).promise;
+    let out = "";
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const tc = await (await pdf.getPage(i)).getTextContent(); let lastY = null;
+      tc.items.forEach(it => { const y = it.transform[5]; if (lastY !== null && Math.abs(y - lastY) > 2 && !out.endsWith("\n")) out += "\n"; out += it.str; if (it.hasEOL && !out.endsWith("\n")) out += "\n"; lastY = y; });
+      out += "\n";
+    }
+    return out.replace(/\n{3,}/g, "\n\n");
+  }
+
   /* ---------- Previous Years ---------- */
   function yearQs(y) { return XAT.BANK.filter(q => q.source === "imported" && String(q.year) === String(y)); }
   function pyqMock(y) {
@@ -159,34 +179,52 @@
           `<div class="table-wrap"><table><tr><th>Topic</th>${yrsWith.map(y => `<th>${y}</th>`).join("")}</tr>${Object.keys(topicCount).sort().map(k => `<tr><td>${esc(k.split("|")[1])}</td>${yrsWith.map(y => `<td>${imp.filter(q => q.year === y && q.sec + "|" + q.topic === k).length || "–"}</td>`).join("")}</tr>`).join("")}</table></div>`
           : `<p class="muted">Add at least one paper to see the real topic distribution, year by year.</p>`}</div>
       </div>
+      ${imp.length ? `<div class="card"><h3>Practise by topic across years</h3><p class="small muted">Click a number to practise that topic from that year, or a topic name for all years. Every question shows which paper it came from.</p><div class="table-wrap"><table><tr><th>Topic</th>${yrsWith.map(y => `<th>${y}</th>`).join("")}<th>All</th></tr>
+        ${XAT.SYLLABUS.flatMap(sc => sc.topics.map(t => ({ sec: sc.sec, topic: t.name }))).filter(t => topicCount[t.sec + "|" + t.topic]).map(t => `<tr><td><span class="pill ${t.sec}">${t.sec}</span> <a href="javascript:void 0" data-tp="${esc(t.topic)}">${esc(t.topic)}</a></td>${yrsWith.map(y => { const n = imp.filter(q => q.year === y && q.topic === t.topic).length; return `<td>${n ? `<a href="javascript:void 0" data-tp="${esc(t.topic)}" data-ty="${y}">${n}</a>` : "–"}</td>`; }).join("")}<td><b>${topicCount[t.sec + "|" + t.topic]}</b></td></tr>`).join("")}</table></div></div>` : ""}
       <div class="card" id="addBox"><h3>Add a paper</h3>
+        <p class="small muted">Download a paper (PDF) yourself, then: <b>1.</b> choose the year and section, <b>2.</b> upload the PDF or paste its text, <b>3.</b> paste the answer key, <b>4.</b> preview and save. Topics are detected automatically. Papers you add are stored only in this browser.</p>
         <div class="row"><label>Year <select id="pyY">${years.map(y => `<option>${y}</option>`).join("")}</select></label>
           <label>Section <select id="pyS">${SEC.map(s => `<option value="${s}">${secName(s)}</option>`).join("")}</select></label>
-          <label class="btn ghost sm">Import JSON file<input type="file" id="pyJ" accept=".json" hidden></label><a class="small" href="data/import-template.json" target="_blank">JSON template</a></div>
-        <p class="small muted">Paste one section at a time in this format (passages are optional):</p>
-        <pre class="small" style="background:var(--sunk);padding:12px;border-radius:10px;overflow-x:auto">PASSAGE:
+          <label class="btn ghost sm">📄 Upload PDF<input type="file" id="pyPdf" accept="application/pdf" hidden></label>
+          <label class="btn ghost sm">Import JSON<input type="file" id="pyJ" accept=".json" hidden></label><a class="small" href="data/import-template.json" target="_blank">JSON template</a></div>
+        <details style="margin:10px 0"><summary class="small">Text format the parser understands</summary><pre class="small" style="background:var(--sunk);padding:12px;border-radius:10px;overflow-x:auto">PASSAGE:            ← optional, for RC / caselets / DI sets
 ...passage text...
 END PASSAGE
-Q1: Which of the following ...?
-A) ...   B) ...   C) ...   D) ...   E) ...   (each option on its own line)
-Answer: C
-Explanation: ...   (optional)
-Topic: Reading Comprehension   (optional)
-NO PASSAGE
-Q2: ...</pre>
-        <textarea id="pyT" rows="10" placeholder="Paste questions here…"></textarea>
-        <div class="row" style="margin-top:10px"><button class="btn" id="pyAdd">Parse &amp; add</button><span class="small muted" id="pyMsg"></span></div></div>`;
+1. Which of the following ...?     (also "Q1:" or "Q.1")
+(A) ...   (B) ...   (C) ...   (D) ...   (E) ...   ← each option on its own line
+Answer: C          ← or leave out and use the answer-key box
+NO PASSAGE         ← questions after this have no passage</pre></details>
+        <textarea id="pyT" rows="10" placeholder="Paste the section's questions here (or upload the PDF)…"></textarea>
+        <textarea id="pyK" rows="2" style="margin-top:8px" placeholder="Answer key (optional), e.g.  1-C 2-A 3-E 4-B …"></textarea>
+        <div class="row" style="margin-top:10px"><button class="btn ghost" id="pyPrev">Preview</button><button class="btn" id="pyAdd">Save to XAT paper</button><span class="small muted" id="pyMsg"></span></div>
+        <div id="pyPreview"></div></div>`;
     v.querySelectorAll("[data-y]").forEach(b => b.onclick = () => V.startSession(pyqMock(b.dataset.y)));
     v.querySelectorAll("[data-yp]").forEach(b => b.onclick = () => V.startSession({ title: `XAT ${b.dataset.yp} practice`, kind: "practice", instant: true, phases: [{ name: `XAT ${b.dataset.yp}`, qs: shuffle(yearQs(b.dataset.yp)), seconds: null }] }));
     v.querySelectorAll("[data-add]").forEach(b => b.onclick = () => { $("pyY").value = b.dataset.add; $("addBox").scrollIntoView({ behavior: "smooth" }); $("pyT").focus(); });
-    $("pyAdd").onclick = () => {
-      const y = +$("pyY").value, sec = $("pyS").value;
-      const { questions, passages } = XAT.parsePYQText($("pyT").value, y, sec);
-      if (!questions.length) { $("pyMsg").textContent = "No questions recognised — check the format (Q:, A) … E), Answer:)."; return; }
-      // passages are keyed without the imp- prefix; importQuestions adds it to both sides
-      const r = XAT.importQuestions(questions, passages);
-      toast(`Added ${r.ok} questions to XAT ${y}${r.bad ? ` (${r.bad} skipped)` : ""}`); V.pyq(v);
+    const parse = () => XAT.parsePYQText($("pyT").value, +$("pyY").value, $("pyS").value, $("pyK").value);
+    $("pyPrev").onclick = () => {
+      const r = parse();
+      $("pyMsg").textContent = `${r.total} questions found • ${r.questions.length} ready${r.missing.length ? ` • no answer for Q ${r.missing.join(", ")}` : ""}`;
+      const tc = {}; r.questions.forEach(q => tc[q.topic] = (tc[q.topic] || 0) + 1);
+      $("pyPreview").innerHTML = r.total ? `<div class="row" style="margin:10px 0">${Object.entries(tc).map(([t, n]) => `<span class="pill">${esc(t)}: ${n}</span>`).join("")}</div><div class="table-wrap"><table><tr><th>#</th><th>Question</th><th>Options</th><th>Answer</th><th>Topic</th></tr>${r.questions.concat().slice(0, 40).map(q => `<tr><td>${q.num}</td><td>${esc(q.q.slice(0, 120))}${q.passage ? " <span class='pill'>passage</span>" : ""}</td><td>${q.options.length}</td><td>${"ABCDE"[q.answer]}</td><td>${esc(q.topic)}</td></tr>`).join("")}</table></div>` : "";
     };
+    $("pyAdd").onclick = () => {
+      const y = +$("pyY").value, r = parse();
+      if (!r.questions.length) { $("pyMsg").textContent = r.total ? "Questions found but none has an answer — add an answer key." : "No questions recognised — check the format."; return; }
+      const res = XAT.importQuestions(r.questions, r.passages);
+      toast(`Saved ${res.ok} questions to XAT ${y}${r.missing.length ? ` • ${r.missing.length} skipped (no answer)` : ""}`); V.pyq(v);
+    };
+    $("pyPdf").onchange = async e => {
+      const f = e.target.files[0]; if (!f) return;
+      $("pyMsg").textContent = "Reading PDF…";
+      try { $("pyT").value = await pdfText(f); $("pyMsg").textContent = "PDF text loaded — check it, add the answer key, then Preview."; }
+      catch (err) { $("pyMsg").textContent = "Couldn't read this PDF (" + err.message + "). Scanned PDFs have no text layer — copy the text manually instead."; }
+    };
+    v.querySelectorAll("[data-tp]").forEach(a => a.onclick = () => {
+      const t = a.dataset.tp, y = a.dataset.ty;
+      const qs = XAT.BANK.filter(q => q.source === "imported" && q.year && q.topic === t && (!y || String(q.year) === y));
+      V.startSession({ title: `${t} — ${y ? "XAT " + y : "all previous years"}`, kind: "practice", instant: true, phases: [{ name: t, qs: shuffle(qs), seconds: null }] });
+    });
     $("pyJ").onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(txt => { try { const d = JSON.parse(txt); const r = XAT.importQuestions(Array.isArray(d) ? d : d.questions || [], d.passages); toast(`Imported ${r.ok} questions${r.bad ? `, skipped ${r.bad}` : ""}`); V.pyq(v); } catch (err) { toast("Invalid JSON: " + err.message); } }); };
   };
 

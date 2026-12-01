@@ -83,7 +83,7 @@
       </div>
       <div class="q-wrap ${p ? "with-passage" : ""}">
         <div class="card">
-          <div class="row" style="margin-bottom:10px"><span class="pill ${q.sec}">${q.sec}</span><span class="pill">${esc(q.topic)}</span>${q.year ? `<span class="pill amber">XAT ${q.year}</span>` : ""}<span class="spacer"></span><span class="muted small">Q ${S.cur + 1} of ${ph.qs.length}</span></div>
+          <div class="row" style="margin-bottom:10px"><span class="pill ${q.sec}">${q.sec}</span><span class="pill">${esc(q.topic)}</span>${q.year ? `<span class="pill amber">📄 From XAT ${q.year} paper</span>` : `<span class="pill">${q.source === "generated" ? "Practice (generated)" : "Practice (XAT-style original)"}</span>`}<span class="spacer"></span><span class="muted small">Q ${S.cur + 1} of ${ph.qs.length}</span></div>
           <div class="q-main">
             ${p ? `<div class="passage"><b>${esc(p.title || "Passage")}</b>\n\n${p.html ? p.text : esc(p.text)}</div>` : ""}
             <div>
@@ -233,7 +233,7 @@ ${tips.length ? `<b>Tip:</b> ${esc(tips.join(" • "))}` : ""}
       <div class="card row"><div class="tabs">${["all", "wrong", "skipped"].map(f => `<button class="tab ${f === filter ? "active" : ""}" data-f="${f}">${f[0].toUpperCase() + f.slice(1)}</button>`).join("")}</div><span class="spacer"></span><button class="btn ghost sm" id="backRes">Back to result</button></div>
       <div class="q-wrap ${p ? "with-passage" : ""}">
         <div class="card">
-          <div class="row" style="margin-bottom:10px"><span class="pill ${q.sec}">${q.sec}</span><span class="pill">${esc(q.topic)}</span></div>
+          <div class="row" style="margin-bottom:10px"><span class="pill ${q.sec}">${q.sec}</span><span class="pill">${esc(q.topic)}</span>${q.year ? `<span class="pill amber">📄 From XAT ${q.year} paper</span>` : `<span class="pill">${q.source === "generated" ? "Practice (generated)" : "Practice (XAT-style original)"}</span>`}</div>
           <div class="q-main">${p ? `<div class="passage"><b>${esc(p.title || "Passage")}</b>\n\n${p.html ? p.text : esc(p.text)}</div>` : ""}
           <div><div class="q-text">${qText(q)}</div>
           ${q.options.map((o, i) => `<div class="opt locked ${i === q.answer ? "right" : i === chosen ? "wrong" : ""}"><span class="key">${L[i]}</span><span>${esc(o)}</span></div>`).join("")}

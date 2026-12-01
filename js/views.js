@@ -223,7 +223,7 @@
     v.innerHTML = `
       <div class="card row"><b>${open.length} open mistakes</b><span class="muted">• ${all.length - open.length} fixed</span><span class="spacer"></span>
         <button class="btn" id="revAll" ${open.length ? "" : "disabled"}>Re-attempt all (instant feedback)</button><button class="btn ghost" id="clrFixed">Clear fixed</button></div>
-      ${all.length ? all.map(([id, m]) => `<details class="card"><summary><span class="pill ${m.q.sec}">${m.q.sec}</span> <span class="pill">${esc(m.q.topic)}</span> ${m.fixed ? '<span class="pill green">fixed</span>' : '<span class="pill red">open</span>'} ${esc(String(m.q.q).replace(/<[^>]+>/g, " ").slice(0, 110))}…</summary>
+      ${all.length ? all.map(([id, m]) => `<details class="card"><summary><span class="pill ${m.q.sec}">${m.q.sec}</span> <span class="pill">${esc(m.q.topic)}</span>${m.q.year ? ` <span class="pill amber">📄 XAT ${m.q.year}</span>` : ""} ${m.fixed ? '<span class="pill green">fixed</span>' : '<span class="pill red">open</span>'} ${esc(String(m.q.q).replace(/<[^>]+>/g, " ").slice(0, 110))}…</summary>
         ${m.passage ? `<div class="passage" style="margin-top:10px">${m.passage.html ? m.passage.text : esc(m.passage.text)}</div>` : ""}
         <div class="q-text" style="margin-top:10px">${m.q.html ? m.q.q : esc(m.q.q)}</div>
         ${m.q.options.map((o, i) => `<div class="opt locked ${i === m.q.answer ? "right" : i === m.chosen ? "wrong" : ""}"><span class="key">${"ABCDE"[i]}</span><span>${esc(o)}</span></div>`).join("")}

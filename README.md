@@ -21,7 +21,7 @@ It is a plain static site (HTML/CSS/JS, no build, no backend). All your progress
 | Mock Test | Full XAT (Part 1 + GK), mini (30 Q / 60 min) and sectional mocks; shuffled, least-seen first; Quant/DI freshly generated every time; optional **instant feedback** mode |
 | Scoring | +1 correct, −0.25 wrong, −0.10 per unattempted beyond 8 (Part 1), GK no negative & not counted — all editable in Settings |
 | Analytics | Section & topic accuracy, time per question, mock score trend, marks awarded vs deducted, "where you lack" |
-| Previous Years | Year-wise papers (last 10 XATs) as full mocks once you add them — paste plain text or import JSON; topic weightage computed from your papers plus typical weightage ranges |
+| Previous Years | Year-wise papers (last 10 XATs) as full mocks once you add them — upload the PDF or paste text, plus the answer key; topics are detected automatically; topic × year grid to practise one topic across all years; every question is labelled with the paper it came from |
 | Flashcards | 37 cards of formulas, DM framework and shortcuts with Leitner-style repetition |
 | Mistake Book | Every wrong answer saved; re-attempt them all with instant feedback |
 | Resources | MBA Wallah YouTube videos by section, plus official site and GK reading |
