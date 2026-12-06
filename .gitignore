@@ -1,2 +1,4 @@
 .DS_Store
-.claude/
+pdfs/
+venv/
+__pycache__/
