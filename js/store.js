@@ -20,11 +20,30 @@
   for (const k in d.settings) if (state.settings[k] === undefined) state.settings[k] = d.settings[k];
   for (const k in d.settings.rules) if (state.settings.rules[k] === undefined) state.settings.rules[k] = d.settings.rules[k];
 
+  // Built-in questions (past papers and originals) never change, so saved attempts and the
+  // mistake book keep only their id; they are looked up in the bank again on load.
+  const BUILTIN = new Set(["pyq", "original"]);
+  const byId = id => XAT.BANK.find(q => q.id === id);
+  const pack = q => (q && BUILTIN.has(q.source) && byId(q.id)) ? { ref: q.id } : q;
+  const unpack = q => (q && q.ref) ? (byId(q.ref) || null) : q;
+  function packed() {
+    const mistakes = {};
+    Object.entries(state.mistakes).forEach(([k, m]) => { mistakes[k] = Object.assign({}, m, { q: pack(m.q) }); });
+    return Object.assign({}, state, {
+      mistakes,
+      attempts: state.attempts.map(a => a.questions ? Object.assign({}, a, { questions: a.questions.map(pack) }) : a)
+    });
+  }
+  function rehydrate() {
+    state.attempts.forEach(a => { if (a.questions) a.questions = a.questions.map(unpack).filter(Boolean); });
+    Object.keys(state.mistakes).forEach(k => { const m = state.mistakes[k]; m.q = unpack(m.q); if (!m.q) delete state.mistakes[k]; });
+  }
+
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(state)); }
+    try { localStorage.setItem(KEY, JSON.stringify(packed())); return true; }
     catch (e) { // storage full: trim the oldest question snapshots
       state.attempts.slice(0, Math.max(0, state.attempts.length - 10)).forEach(a => { a.questions = null; a.passages = null; });
-      try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e2) { console.error(e2); }
+      try { localStorage.setItem(KEY, JSON.stringify(packed())); return true; } catch (e2) { console.error(e2); return false; }
     }
   }
 
@@ -72,4 +91,5 @@
   Object.assign(XAT.PASSAGES, state.imported.passages || {});
   (state.imported.questions || []).forEach(q => XAT.BANK.push(q));
   Object.values(state.qcache || {}).forEach(c => { if (c.passage && c.q.passage && !XAT.PASSAGES[c.q.passage]) XAT.PASSAGES[c.q.passage] = c.passage; });
+  rehydrate();
 })();

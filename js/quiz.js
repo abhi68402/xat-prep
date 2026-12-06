@@ -27,10 +27,27 @@
 
   /* ---------- session ---------- */
   let S = null, timer = null;
+  const ACTIVE_KEY = "xatprep.activeTest";
+  const inBank = q => XAT.BANK.some(b => b.id === q.id);
+  function persist() {
+    if (!S || S.finished) return;
+    try {
+      const passages = {};
+      const phases = S.phases.map(ph => Object.assign({}, ph, { qs: ph.qs.map(q => {
+        if (inBank(q)) return { ref: q.id };
+        if (q.passage && XAT.PASSAGES[q.passage]) passages[q.passage] = XAT.PASSAGES[q.passage];
+        return q;
+      }) }));
+      const copy = Object.assign({}, S, { phases, passages, savedAt: Date.now() });
+      delete copy.onFinish;
+      localStorage.setItem(ACTIVE_KEY, JSON.stringify(copy));
+    } catch (e) { console.error("Could not save the running test", e); }
+  }
+  function clearPersisted() { try { localStorage.removeItem(ACTIVE_KEY); } catch (e) { /* ignore */ } }
   const Quiz = {
     get active() { return S && !S.finished ? S : null; },
     start(cfg) {
-      S = Object.assign({ phaseIdx: 0, cur: 0, resp: {}, status: {}, locked: {}, time: {}, logged: {}, startTs: Date.now(), finished: false }, cfg);
+      S = Object.assign({ ticks: 0, phaseIdx: 0, cur: 0, resp: {}, status: {}, locked: {}, time: {}, logged: {}, startTs: Date.now(), finished: false }, cfg);
       S.phases.forEach(ph => ph.qs.forEach(q => { S.status[q.id] = "nv"; }));
       Quiz.beginPhase();
     },
@@ -41,8 +58,27 @@
       timer = setInterval(tick, 1000);
       render();
     },
-    stop() { clearInterval(timer); timer = null; S = null; },
+    stop() { clearInterval(timer); timer = null; S = null; clearPersisted(); },
+    // Resume a test that was running when the page was reloaded or closed. The clock pauses while the page is closed.
+    restore() {
+      let saved = null;
+      try { saved = JSON.parse(localStorage.getItem(ACTIVE_KEY)); } catch (e) { saved = null; }
+      if (!saved || saved.finished || !saved.phases) return false;
+      Object.assign(XAT.PASSAGES, saved.passages || {});
+      const phases = saved.phases.map(ph => Object.assign({}, ph, { qs: ph.qs.map(q => q.ref ? XAT.BANK.find(b => b.id === q.ref) : q).filter(Boolean) }));
+      if (!phases[saved.phaseIdx] || !phases[saved.phaseIdx].qs.length) { clearPersisted(); return false; }
+      const away = Date.now() - (saved.savedAt || Date.now());
+      S = Object.assign(saved, { phases, startTs: saved.startTs + away, phaseStart: (saved.phaseStart || Date.now()) + away, lastTick: Date.now() });
+      delete S.passages; delete S.savedAt;
+      if (S.cur >= phase().qs.length) S.cur = 0;
+      clearInterval(timer);
+      timer = setInterval(tick, 1000);
+      render();
+      toast("Resumed your test where you left off");
+      return true;
+    },
     score,
+    persistNow: () => persist(),
     review(attempt, startIdx) { renderReview(attempt, startIdx || 0, "all"); }
   };
   window.Quiz = Quiz;
@@ -57,6 +93,7 @@
       if (el) { el.textContent = fmtT(S.remaining); el.classList.toggle("low", S.remaining < 300); }
       if (S.remaining <= 0) { toast("Time up!"); submitPhase(true); }
     } else if (el) el.textContent = fmtT((now - S.startTs) / 1000);
+    if (S && ++S.ticks % 5 === 0) persist();
   }
   const phase = () => S.phases[S.phaseIdx];
   const curQ = () => phase() && phase().qs[S.cur];
@@ -71,6 +108,7 @@
     const chosen = S.resp[q.id];
     const live = S.instant ? liveScore() : null;
     document.getElementById("pageTitle").textContent = S.title;
+    persist();
     document.getElementById("pageSub").textContent = ph.name + (S.instant ? " • instant feedback ON" : "");
     const secs = sections();
     const v = document.getElementById("view");
@@ -183,7 +221,7 @@ ${tips.length ? `<b>Tip:</b> ${esc(tips.join(" • "))}` : ""}
   }
 
   function finish() {
-    clearInterval(timer); S.finished = true;
+    clearInterval(timer); S.finished = true; clearPersisted();
     const all = S.phases.flatMap(ph => ph.qs);
     all.forEach(q => { if (!S.logged[q.id]) { Store.logAnswer(q, S.resp[q.id] == null ? null : S.resp[q.id], S.time[q.id], S.kind); S.logged[q.id] = true; } });
     const sc = score(S);

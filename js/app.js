@@ -50,13 +50,13 @@
 
   XAT.App = { refreshChrome, route };
   window.addEventListener("hashchange", () => { if (!leaving) route(); });
-  window.addEventListener("beforeunload", e => { if (Quiz.active) { e.preventDefault(); e.returnValue = ""; } });
+  window.addEventListener("pagehide", () => { if (Quiz.active) Quiz.persistNow(); });
   document.getElementById("themeBtn").onclick = () => { const s = Store.s.settings; s.theme = s.theme === "dark" ? "light" : "dark"; Store.save(); refreshChrome(); };
   // Tests and results render inside the current page, so re-clicking the current tab must re-open the page.
   document.querySelectorAll('a[href^="#"]').forEach(a => a.addEventListener("click", e => { if (location.hash === a.getAttribute("href")) { e.preventDefault(); route(); } }));
   XAT.App.go = name => { if (location.hash === "#" + name) route(); else location.hash = "#" + name; };
   setInterval(refreshChrome, 30000);
-  route();
+  if (Quiz.restore()) refreshChrome(); else route();
 
   // tap a past-paper image to zoom it
   document.addEventListener("click", e => {
