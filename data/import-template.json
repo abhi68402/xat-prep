@@ -1,0 +1,28 @@
+{
+  "_readme": "Template for importing XAT past-paper questions you own. answer is 0-based (0 = A). 'passage' links a question to an entry in 'passages'. Import from Settings → Import questions.",
+  "passages": {
+    "xat2024-rc1": { "title": "XAT 2024 — RC passage 1", "text": "Paste the passage text here." }
+  },
+  "questions": [
+    {
+      "year": 2024,
+      "sec": "VALR",
+      "topic": "Reading Comprehension",
+      "passage": "xat2024-rc1",
+      "q": "Which of the following best describes the author's view?",
+      "options": ["Option A", "Option B", "Option C", "Option D", "Option E"],
+      "answer": 2,
+      "exp": "Why C is correct and the others are not.",
+      "diff": 2
+    },
+    {
+      "year": 2024,
+      "sec": "QADI",
+      "topic": "Arithmetic",
+      "q": "Question text…",
+      "options": ["1", "2", "3", "4", "5"],
+      "answer": 0,
+      "exp": "Worked solution."
+    }
+  ]
+}

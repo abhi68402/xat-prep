@@ -1,10 +1,5 @@
-"""Combine raw extraction into questions.json with topic tags."""
-import json, glob, re, sys, os, collections
-
-DATA = sys.argv[1]
-qs = []
-for f in sorted(glob.glob(os.path.join(DATA, 'raw_*.json'))):
-    qs += json.load(open(f))
+"""Fine-grained topic tagger for extracted XAT questions."""
+import re
 
 
 def has(t, *words):
@@ -64,20 +59,3 @@ def tag(q):
             return 'Geography, History & Heritage'
         return 'Miscellaneous GK'
     return 'Other'
-
-
-for q in qs:
-    q['topic'] = tag(q)
-    q.pop('exptext', None)
-    q['text'] = q['text'][:400]
-
-qs.sort(key=lambda q: (q['year'], q['n']))
-with open(os.path.join(DATA, 'questions.json'), 'w') as f:
-    json.dump(qs, f, ensure_ascii=False, separators=(',', ':'))
-with open(os.path.join(DATA, 'questions.js'), 'w') as f:
-    f.write('window.XAT_DATA=' + json.dumps(qs, ensure_ascii=False, separators=(',', ':')) + ';')
-
-c = collections.Counter((q['section'], q['topic']) for q in qs)
-for k in sorted(c):
-    print(k, c[k])
-print('total', len(qs))
